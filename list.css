@@ -53,3 +53,9 @@ button:disabled{opacity:.55;cursor:not-allowed}button:focus-visible,select:focus
 .tool svg{width:1.15em;height:1.15em}
 .tool-empty{visibility:hidden}
 .skipped .tool[data-a]{border-color:var(--rust);color:var(--rust)}
+/* Mobil: sbalitelné sekce V košíku a Přeskočeno */
+.drawer{margin-top:18px}
+.fold{width:100%;display:flex;justify-content:space-between;align-items:center;background:var(--ok);color:#2c4727;border-color:#9eaf86;font-weight:750;font-size:1.05rem;margin-bottom:4px}
+.fold span[aria-hidden]{font-size:1.4em;line-height:1}
+.drawer[data-drawer=skip] .fold{background:var(--soft);color:#6e5346;border-color:var(--line)}
+.all-done{margin-top:14px;text-align:center;font-weight:700;color:var(--green)}

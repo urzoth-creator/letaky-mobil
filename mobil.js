@@ -29,24 +29,30 @@ function groups(){
  const last=c=>c==='Ostatní'?1:0;
  return [...map].map(([name,rows],i)=>({name,rows,i})).sort((a,b)=>last(a.name)-last(b.name)||(rank.get(a.name)??order.length)-(rank.get(b.name)??order.length)||a.i-b.i);
 }
-const weight={none:0,skip:1,done:2};
-function sorted(rows){return rows.map((r,i)=>({r,i})).sort((a,b)=>weight[stateOf(a.r.id)]-weight[stateOf(b.r.id)]||a.i-b.i).map(x=>x.r)}
 function item(r){const s=stateOf(r.id),live=!state.complete,toggle=s==='done'?'clear':'done',id=esc(r.id);
  const sub=qty.subtotal(r),price=sub==null?'cena podle váhy':money(sub);
  return '<div class="item '+(s==='done'?'done':s==='skip'?'skipped':'')+'"'+(live?' data-a="'+toggle+'" data-id="'+id+'"':'')+'>'+
  (live?'<button class="check" data-a="'+toggle+'" data-id="'+id+'" aria-pressed="'+(s==='done')+'" aria-label="'+(s==='done'?'Vrátit: ':'Odškrtnout: ')+esc(r.name)+'"></button>':'<span class="check" aria-hidden="true"></span>')+
  '<div class="text"><span class="name">'+esc(r.name)+'</span><span class="meta">'+esc(qty.amount(r))+' · '+price+(s==='skip'?' · přeskočeno':'')+'</span></div>'+
   globalThis.LetakyRowTools.side(r,s,live)+'</div>'}
-function group(g){const rows=sorted(g.rows);if(!g.name)return '<div class="list">'+rows.map(item).join('')+'</div>';
- const done=g.rows.filter(r=>stateOf(r.id)!=='none').length;
- return '<section class="cat'+(done===g.rows.length?' cat-done':'')+'"><h2><span>'+esc(g.name)+'</span><span class="count">'+done+'/'+g.rows.length+'</span></h2><div class="list">'+rows.map(item).join('')+'</div></section>'}
+// Nahoře zůstává jen to, co se ještě musí koupit, po kategoriích; vyřízená kategorie zmizí.
+function group(g){const rows=g.rows.filter(r=>stateOf(r.id)==='none');if(!rows.length)return '';
+ if(!g.name)return '<div class="list">'+rows.map(item).join('')+'</div>';
+ return '<section class="cat"><h2><span>'+esc(g.name)+'</span><span class="count">'+(g.rows.length-rows.length)+'/'+g.rows.length+'</span></h2><div class="list">'+rows.map(item).join('')+'</div></section>'}
+// Sbalitelné sekce na konci: „V košíku“ (v pořadí odškrtnutí) a „Přeskočeno“.
+function drawer(kind,title,ids){
+ const rows=ids.map(id=>list.rows.find(r=>r.id===id)).filter(Boolean);if(!rows.length)return '';
+ const open=!state.closed?.includes(kind);
+ return '<section class="cat drawer" data-drawer="'+kind+'"><button type="button" class="fold" data-fold="'+kind+'" aria-expanded="'+open+'"><span>'+title+' · '+rows.length+'</span><span aria-hidden="true">'+(open?'▾':'▸')+'</span></button>'+(open?'<div class="list">'+rows.map(item).join('')+'</div>':'')+'</section>'}
+function fold(kind){const c=state.closed??[];state.closed=c.includes(kind)?c.filter(x=>x!==kind):[...c,kind];persist();render();}
 
 function render(){
  const all=list.rows.length,done=state.done.length,skip=state.skip.length,scroll=window.scrollY;
  const where=[[list.storeName,list.branch].filter(Boolean).join(' '),list.edition].filter(Boolean).join(' · ');
  target.innerHTML='<h1>Nákupní seznam</h1>'+(where?'<p class="muted small">'+esc(where)+'</p>':'')+
  '<div class="sum" role="status"><div class="row between"><strong>'+done+' z '+all+(skip?' · '+skip+' přeskočeno':'')+'</strong><span class="status '+(state.complete?'ok':'')+'">'+(state.complete?'Dokončeno':done+skip?'Probíhá nákup':'Připraveno')+'</span></div><div class="bar" role="progressbar" aria-label="Nakoupené položky" aria-valuenow="'+done+'" aria-valuemax="'+all+'"><span style="width:'+done/all*100+'%"></span></div></div>'+
- groups().map(group).join('')+
+ (groups().map(group).join('')||'<p class="all-done">Všechno je vyřízené.</p>')+
+ drawer('done','V košíku',state.done)+drawer('skip','Přeskočeno',state.skip)+
  (state.complete?'<button data-a="reopen" class="finish">Pokračovat v nákupu</button>':'<button data-a="finish" class="primary finish">'+(done+skip===all?'Hotovo · ukončit nákup':'Ukončit nákup')+'</button>');
  window.scrollTo(0,scroll);
 }
@@ -76,9 +82,17 @@ function showPhoto(id){const r=list.rows.find(x=>x.id===id);if(!r?.image)return;
  box.addEventListener('click',e=>{e.stopPropagation();if(e.target===box||e.target.closest('.viewer-close'))close()});
  document.addEventListener('keydown',key);document.body.append(box);box.querySelector('.viewer-close').focus();
 }
+// Po odškrtnutí se pod prst posune další položka; druhé klepnutí na stejné místo ji nesmí omylem odškrtnout.
+let lastTap={at:0,y:0,id:''};
+function doubleTap(e,id){const now=Date.now(),twice=e.detail!==0&&now-lastTap.at<450&&id!==lastTap.id&&Math.abs(e.clientY-lastTap.y)<40;if(!twice)lastTap={at:now,y:e.clientY,id};return twice;}
 target.addEventListener('click',e=>{
+ const f=e.target.closest('[data-fold]');if(f&&list){fold(f.dataset.fold);return}
  const p=e.target.closest('[data-photo]');if(p){e.stopPropagation();showPhoto(p.dataset.photo);return}
- const b=e.target.closest('[data-a]');if(b&&list)act(b.dataset.a,b.dataset.id);
+ const b=e.target.closest('[data-a]');if(!b||!list||b.dataset.id&&doubleTap(e,b.dataset.id))return;
+ // Vrácení ze sekce dole přidá řádek nahoru: ať obrazovka pod prstem neposkočí.
+ const kind=b.closest('[data-drawer]')?.dataset.drawer,top=()=>kind&&target.querySelector('[data-drawer="'+kind+'"]')?.getBoundingClientRect().top,before=top();
+ act(b.dataset.a,b.dataset.id);
+ const after=top();if(before!==undefined&&after!==undefined)window.scrollBy(0,after-before);
 });
 
 async function start(){

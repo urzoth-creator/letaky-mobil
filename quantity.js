@@ -10,7 +10,9 @@ const valid=(q,u,mode)=>{
  if(mode==='pieces'&&!base(u)||mode!==undefined&&mode!=='pieces')return false;
  return q>=1&&q<=99;
 };
-const amount=r=>r.mode==='weight'?r.q/10+' dkg':r.mode==='pieces'?r.q+' ks':r.q+' × '+r.unit;
+// Do 100 dkg v dekagramech, nad 100 dkg v kilogramech (1,25 kg).
+const weightText=g=>g>1000?String(g/1000).replace('.',',')+' kg':g/10+' dkg';
+const amount=r=>r.mode==='weight'?weightText(r.q):r.mode==='pieces'?r.q+' ks':r.q+' × '+r.unit;
 const subtotal=r=>r.mode==='pieces'?null:r.mode==='weight'?Math.round(r.q*r.price/base(r.unit)):r.q*r.price;
 const clamp=n=>Math.min(pickerMax,Math.max(0,Number.isFinite(n)?n:0));
 const pickerValues=Object.freeze([
@@ -24,7 +26,6 @@ const nextWeight=(grams,dir)=>{
 };
 const holdDelay=elapsed=>elapsed>=2200?65:elapsed>=1150?105:elapsed>=550?155:235;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const weightText=g=>g/10+' dkg';
 function pickerMarkup({id,name,grams,unit,price,formatMoney}){
  const g=clamp(grams),suffix=esc(name),key=esc(id);
  const estimate=g?'Odhad '+esc(formatMoney(subtotal({mode:'weight',q:g,unit,price}))):'';
@@ -90,7 +91,7 @@ function bindPicker(gallery,doc=globalThis.document,win=globalThis.window,onStep
   if(!button.disabled)stepPicker(button,onStep);
  });
 }
-const api={base,maxGrams,sliderMax:pickerMax,pickerMax,pickerMin,pickerFineEnd,pickerValues,valid,amount,subtotal,nextWeight,holdDelay,pickerMarkup,syncPicker,stepPicker,bindPicker};
+const api={base,maxGrams,sliderMax:pickerMax,pickerMax,pickerMin,pickerFineEnd,pickerValues,valid,amount,weightText,subtotal,nextWeight,holdDelay,pickerMarkup,syncPicker,stepPicker,bindPicker};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.LetakyQuantity=api;
 })(globalThis);
