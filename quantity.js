@@ -10,8 +10,8 @@ const valid=(q,u,mode)=>{
  if(mode==='pieces'&&!base(u)||mode!==undefined&&mode!=='pieces')return false;
  return q>=1&&q<=99;
 };
-// Do 100 dkg v dekagramech, nad 100 dkg v kilogramech (1,25 kg).
-const weightText=g=>g>1000?String(g/1000).replace('.',',')+' kg':g/10+' dkg';
+// Do 95 dkg v dekagramech, od 1 kg v kilogramech (1 kg, 1,05 kg).
+const weightText=g=>g>=1000?String(g/1000).replace('.',',')+' kg':g/10+' dkg';
 const amount=r=>r.mode==='weight'?weightText(r.q):r.mode==='pieces'?r.q+' ks':r.q+' × '+r.unit;
 const subtotal=r=>r.mode==='pieces'?null:r.mode==='weight'?Math.round(r.q*r.price/base(r.unit)):r.q*r.price;
 const clamp=n=>Math.min(pickerMax,Math.max(0,Number.isFinite(n)?n:0));
